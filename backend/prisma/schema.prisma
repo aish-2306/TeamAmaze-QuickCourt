@@ -1,0 +1,241 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         UserRole @default(PLAYER)
+  phone        String?
+  avatarUrl    String?
+  isVerified   Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  // Relations
+  ownedVenues      Venue[]
+  bookings         Booking[]
+  organizedMatches CommunityMatch[] @relation("MatchOrganizer")
+  matchParticipants MatchParticipant[]
+  reviews          Review[]
+  notifications    Notification[]
+
+  @@map("users")
+}
+
+model Venue {
+  id            String   @id @default(cuid())
+  ownerId       String
+  name          String
+  description   String?
+  address       String
+  city          String
+  state         String
+  zipCode       String?
+  latitude      Decimal? @db.Decimal(10, 8)
+  longitude     Decimal? @db.Decimal(11, 8)
+  sportTypes    String[]
+  amenities     String[]
+  openingHours  Json?
+  pricingRules  Json?
+  images        String[]
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  // Relations
+  owner         User              @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  courts        Court[]
+  communityMatches CommunityMatch[]
+  reviews       Review[]
+
+  @@map("venues")
+}
+
+model Court {
+  id           String   @id @default(cuid())
+  venueId      String
+  name         String
+  sportType    String
+  surfaceType  String?
+  courtNumber  Int?
+  isAvailable  Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  // Relations
+  venue        Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  timeSlots    TimeSlot[]
+  bookings    Booking[]
+
+  @@map("courts")
+}
+
+model TimeSlot {
+  id              String   @id @default(cuid())
+  courtId         String
+  date            DateTime @db.Date
+  startTime       DateTime @db.Time
+  endTime         DateTime @db.Time
+  durationMinutes Int
+  price           Decimal  @db.Decimal(10, 2)
+  isAvailable     Boolean  @default(true)
+  createdAt       DateTime @default(now())
+
+  // Relations
+  court           Court     @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  bookings        Booking[]
+
+  @@map("time_slots")
+}
+
+model Booking {
+  id               String        @id @default(cuid())
+  userId           String
+  courtId          String
+  timeSlotId       String
+  bookingDate      DateTime      @db.Date
+  startTime        DateTime      @db.Time
+  endTime          DateTime      @db.Time
+  totalAmount      Decimal       @db.Decimal(10, 2)
+  status           BookingStatus @default(PENDING)
+  paymentStatus    PaymentStatus @default(PENDING)
+  paymentIntentId  String?
+  specialRequests  String?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  // Relations
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  court           Court     @relation(fields: [courtId], references: [id], onDelete: Cascade)
+  timeSlot        TimeSlot  @relation(fields: [timeSlotId], references: [id], onDelete: Cascade)
+
+  @@map("bookings")
+}
+
+model CommunityMatch {
+  id                  String           @id @default(cuid())
+  organizerId         String
+  venueId             String
+  title               String
+  description         String?
+  sportType           String
+  matchDate           DateTime         @db.Date
+  startTime           DateTime         @db.Time
+  endTime             DateTime         @db.Time
+  maxParticipants     Int?
+  currentParticipants Int              @default(0)
+  entryFee            Decimal          @db.Decimal(10, 2) @default(0)
+  skillLevel          SkillLevel       @default(ALL)
+  status              MatchStatus      @default(OPEN)
+  createdAt           DateTime         @default(now())
+
+  // Relations
+  organizer          User               @relation("MatchOrganizer", fields: [organizerId], references: [id], onDelete: Cascade)
+  venue              Venue              @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  participants       MatchParticipant[]
+
+  @@map("community_matches")
+}
+
+model MatchParticipant {
+  id        String           @id @default(cuid())
+  matchId   String
+  userId    String
+  status    ParticipantStatus @default(REGISTERED)
+  joinedAt  DateTime         @default(now())
+
+  // Relations
+  match     CommunityMatch   @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([matchId, userId])
+  @@map("match_participants")
+}
+
+model Review {
+  id        String   @id @default(cuid())
+  userId    String
+  venueId   String
+  rating    Int
+  comment   String?
+  createdAt DateTime @default(now())
+
+  // Relations
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, venueId])
+  @@map("reviews")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  title     String
+  message   String
+  type      NotificationType
+  isRead    Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  // Relations
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notifications")
+}
+
+// Enums
+enum UserRole {
+  PLAYER
+  OWNER
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+enum SkillLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  ALL
+}
+
+enum MatchStatus {
+  OPEN
+  FULL
+  CANCELLED
+  COMPLETED
+}
+
+enum ParticipantStatus {
+  REGISTERED
+  CONFIRMED
+  CANCELLED
+}
+
+enum NotificationType {
+  BOOKING
+  MATCH
+  SYSTEM
+  PAYMENT
+} 

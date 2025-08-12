@@ -1,0 +1,55 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: quickcourt-postgres
+    environment:
+      POSTGRES_DB: quickcourt_db
+      POSTGRES_USER: quickcourt_user
+      POSTGRES_PASSWORD: quickcourt_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    networks:
+      - quickcourt-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: quickcourt-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - quickcourt-network
+    restart: unless-stopped
+
+  # Optional: pgAdmin for database management
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: quickcourt-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@quickcourt.com
+      PGADMIN_DEFAULT_PASSWORD: admin123
+    ports:
+      - "8080:80"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    networks:
+      - quickcourt-network
+    depends_on:
+      - postgres
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  pgadmin_data:
+
+networks:
+  quickcourt-network:
+    driver: bridge 
